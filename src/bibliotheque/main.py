@@ -3,10 +3,14 @@ from collections.abc import Awaitable, Callable
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.exception_handlers import http_exception_handler
 from fastapi.responses import JSONResponse, Response
+from fastapi.exceptions import RequestValidationError
 from starlette.exceptions import HTTPException as StarletteHTTPException
+
+from bibliotheque.routers.books import router as books_router
 
 
 app = FastAPI()
+app.include_router(books_router)
 
 
 @app.middleware("http")
@@ -33,6 +37,20 @@ async def translate_http_exception(request: Request, exc: StarletteHTTPException
     if detail is not None:
         return JSONResponse(status_code=exc.status_code, content={"detail": detail}, headers=exc.headers)
     return await http_exception_handler(request, exc)
+
+
+@app.exception_handler(RequestValidationError)
+async def translate_validation_error(
+    request: Request, exc: RequestValidationError
+) -> JSONResponse:
+    is_path_error = any(error["loc"][0] == "path" for error in exc.errors())
+    if is_path_error:
+        detail = "Identifiant invalide."
+    elif any(error["loc"][0] == "query" for error in exc.errors()):
+        detail = "Paramètre de requête invalide."
+    else:
+        detail = "Donnée invalide."
+    return JSONResponse(status_code=422, content={"detail": detail})
 
 
 @app.get("/health")

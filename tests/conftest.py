@@ -27,6 +27,12 @@ def database() -> Iterator[sqlite3.Connection]:
 
 
 @pytest.fixture
-def client() -> Iterator[TestClient]:
+def client(database: sqlite3.Connection) -> Iterator[TestClient]:
+    previous_database = getattr(app.state, "database", None)
+    app.state.database = database
     with TestClient(app) as test_client:
         yield test_client
+    if previous_database is None:
+        del app.state.database
+    else:
+        app.state.database = previous_database
