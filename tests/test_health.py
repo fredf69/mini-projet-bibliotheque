@@ -153,15 +153,22 @@ def test_schema_uses_autoincrement_without_business_checks(
     assert not re.search(r"\bCHECK\s*\(", schema[0], re.IGNORECASE)
 
 
-@pytest.mark.parametrize("table", ["books", "members", "loans"])
-def test_schema_has_no_unique_business_indexes(
-    database: sqlite3.Connection, table: str
+@pytest.mark.parametrize(
+    ("table", "expected_indexes"),
+    [
+        ("books", ["books_active_isbn_unique"]),
+        ("members", []),
+        ("loans", []),
+    ],
+)
+def test_schema_has_expected_unique_business_indexes(
+    database: sqlite3.Connection, table: str, expected_indexes: list[str]
 ) -> None:
     indexes = database.execute(
         "SELECT name FROM pragma_index_list(?) WHERE \"unique\" = 1", (table,)
     ).fetchall()
 
-    assert indexes == []
+    assert [row[0] for row in indexes] == expected_indexes
 
 
 def test_loans_have_restrictive_foreign_keys(database: sqlite3.Connection) -> None:
